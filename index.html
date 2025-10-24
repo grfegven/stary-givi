@@ -1,1 +1,449 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Mountain, Droplets, Wind, Sun, Moon, Volume2, VolumeX } from 'lucide-react';
+import * as THREE from 'three';
 
+export default function StaryGiviCulturalLanding() {
+  const [darkMode, setDarkMode] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const canvasRef = useRef(null);
+  const audioRef = useRef(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = window.scrollY / scrollHeight;
+      setScrollProgress(progress);
+      
+      const sections = document.querySelectorAll('.fade-in-section');
+      sections.forEach(section => {
+        const rect = section.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.8) {
+          section.classList.add('visible');
+        }
+      });
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // 3D Animated Mountains
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    
+    // Create mountain ranges
+    const mountains = [];
+    for (let i = 0; i < 7; i++) {
+      const geometry = new THREE.ConeGeometry(3 + i * 0.8, 6 + i * 1.5, 4);
+      const material = new THREE.MeshPhongMaterial({
+        color: darkMode ? (i % 2 === 0 ? 0x4a5568 : 0x2d3748) : (i % 2 === 0 ? 0x78716c : 0x57534e),
+        flatShading: true,
+        transparent: true,
+        opacity: 0.9 - i * 0.1
+      });
+      const mountain = new THREE.Mesh(geometry, material);
+      mountain.position.set((i - 3) * 4, -3, -10 - i * 3);
+      mountain.rotation.y = Math.random() * Math.PI;
+      scene.add(mountain);
+      mountains.push(mountain);
+    }
+    
+    const ambientLight = new THREE.AmbientLight(0xffffff, darkMode ? 0.4 : 0.6);
+    scene.add(ambientLight);
+    
+    const directionalLight = new THREE.DirectionalLight(darkMode ? 0xffd700 : 0xffffff, darkMode ? 0.6 : 1);
+    directionalLight.position.set(10, 20, 10);
+    scene.add(directionalLight);
+    
+    camera.position.set(0, 2, 15);
+    
+    let time = 0;
+    const animate = () => {
+      requestAnimationFrame(animate);
+      time += 0.003;
+      
+      mountains.forEach((mountain, i) => {
+        mountain.position.y = -3 + Math.sin(time + i * 0.5) * 0.15;
+        mountain.rotation.y += 0.0003;
+      });
+      
+      camera.position.x = Math.sin(time * 0.2) * 2;
+      camera.lookAt(0, 0, 0);
+      
+      renderer.render(scene, camera);
+    };
+    
+    animate();
+    
+    const handleResize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    };
+    
+    window.addEventListener('resize', handleResize);
+    
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      renderer.dispose();
+    };
+  }, [darkMode]);
+
+  const toggleSound = () => {
+    if (audioRef.current) {
+      if (soundOn) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+      setSoundOn(!soundOn);
+    }
+  };
+
+  const bg = darkMode ? 'bg-stone-950' : 'bg-stone-100';
+  const text = darkMode ? 'text-stone-200' : 'text-stone-800';
+  const textMuted = darkMode ? 'text-stone-500' : 'text-stone-600';
+  const accent = darkMode ? 'text-amber-500' : 'text-amber-700';
+
+  return (
+    <div className={`${bg} ${text} transition-colors duration-1000`}>
+      <style>{`
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(60px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in-section {
+          opacity: 0;
+          transition: opacity 1.2s ease-out, transform 1.2s ease-out;
+        }
+        .fade-in-section.visible {
+          opacity: 1;
+          animation: fadeInUp 1.2s ease-out;
+        }
+        .parallax-text {
+          transform: translateY(calc(var(--scroll) * -50px));
+        }
+      `}</style>
+
+      <audio ref={audioRef} loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg" />
+      </audio>
+
+      {/* Floating Controls */}
+      <div className="fixed top-8 right-8 z-50 flex gap-4">
+        <button 
+          onClick={toggleSound}
+          className={`p-4 rounded-full backdrop-blur-xl ${darkMode ? 'bg-stone-900/50' : 'bg-white/50'} border ${darkMode ? 'border-stone-800' : 'border-stone-300'} hover:scale-110 transition-transform`}
+        >
+          {soundOn ? <Volume2 className={accent} size={20} /> : <VolumeX className={textMuted} size={20} />}
+        </button>
+        <button 
+          onClick={() => setDarkMode(!darkMode)}
+          className={`p-4 rounded-full backdrop-blur-xl ${darkMode ? 'bg-stone-900/50' : 'bg-white/50'} border ${darkMode ? 'border-stone-800' : 'border-stone-300'} hover:scale-110 transition-transform`}
+        >
+          {darkMode ? <Sun className={accent} size={20} /> : <Moon className="text-stone-700" size={20} />}
+        </button>
+      </div>
+
+      {/* Progress Line */}
+      <div className="fixed top-0 left-0 w-full h-1 bg-stone-800/20 z-50">
+        <div 
+          className="h-full bg-gradient-to-r from-amber-600 to-orange-600 transition-all duration-300"
+          style={{ width: `${scrollProgress * 100}%` }}
+        />
+      </div>
+
+      {/* Hero - Mountains */}
+      <section className="relative h-screen overflow-hidden flex items-center justify-center">
+        <canvas ref={canvasRef} className="absolute inset-0" />
+        
+        <div className={`absolute inset-0 ${darkMode ? 'bg-gradient-to-b from-transparent via-stone-950/30 to-stone-950' : 'bg-gradient-to-b from-transparent via-stone-100/30 to-stone-100'}`} />
+        
+        <div className="relative z-10 text-center px-6 max-w-5xl">
+          <div className="mb-12 opacity-70">
+            <Mountain size={48} className="mx-auto mb-6 opacity-60" />
+          </div>
+          <h1 className="text-6xl md:text-8xl font-light mb-8 tracking-wider leading-tight">
+            В горах,<br/>где время<br/>
+            <span className={`font-normal ${accent}`}>замирает</span>
+          </h1>
+          <p className={`text-lg md:text-xl ${textMuted} font-light max-w-2xl mx-auto leading-relaxed`}>
+            Там, где облака цепляются за вершины, а ветер несет запах горных трав,<br/>
+            родилась традиция, которой уже тысяча лет
+          </p>
+        </div>
+      </section>
+
+      {/* Chapter 1: The Valley */}
+      <section className="min-h-screen flex items-center py-32 px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="fade-in-section mb-16">
+            <div className={`${textMuted} text-sm mb-8 tracking-[0.3em] uppercase`}>Глава первая</div>
+            <h2 className="text-5xl md:text-7xl font-light mb-12 leading-tight">
+              Долина, где<br/>живут истории
+            </h2>
+          </div>
+
+          <div className="space-y-12 fade-in-section">
+            <div className={`text-xl md:text-2xl ${textMuted} leading-relaxed space-y-8 font-light`}>
+              <p>
+                Высоко в грузинских горах, в долине Пшави, где каждый камень помнит тысячи историй, 
+                жили люди, для которых еда была не просто пищей. Это был язык связи между поколениями, 
+                способ передать мудрость и любовь.
+              </p>
+              <p className={`${accent} italic font-normal`}>
+                "სუფრა — ეს ოჯახის გულია"<br/>
+                <span className="text-base opacity-80">(Супра — это сердце семьи)</span>
+              </p>
+              <p>
+                Зимы там длинные и суровые. Снег укрывает землю на полгода. И в эти долгие зимние вечера, 
+                когда вьюга воет за окнами, семьи собирались вокруг очага. Старейшины рассказывали истории 
+                о святых и героях, а женщины месили тесто, читая молитву.
+              </p>
+              <p className={accent}>
+                Хинкали появились не как рецепт. Они появились как необходимость — согреть, накормить, 
+                объединить семью в одном ритуале.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Interlude - Water */}
+      <section className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-stone-900' : 'bg-stone-200'} relative overflow-hidden`}>
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute top-20 left-20 text-9xl">💧</div>
+          <div className="absolute bottom-32 right-32 text-9xl">💧</div>
+          <div className="absolute top-1/2 left-1/2 text-9xl transform -translate-x-1/2 -translate-y-1/2">💧</div>
+        </div>
+        
+        <div className="relative z-10 max-w-3xl mx-auto text-center px-6 fade-in-section">
+          <Droplets size={64} className={`mx-auto mb-12 ${accent} opacity-60`} />
+          <blockquote className="text-3xl md:text-5xl font-light italic leading-relaxed mb-6">
+            "მთის წყალი სუფთაა, რადგან ის საუკუნეების ქვებზე მიედინება"
+          </blockquote>
+          <p className={`text-xl md:text-2xl ${textMuted} mb-8 font-light`}>
+            "Горная вода чиста, потому что течет по камням столетий.<br/>
+            Так и традиция — она очищается временем."
+          </p>
+          <p className={`${textMuted} mt-8 text-sm tracking-wider`}>— Пшавская мудрость</p>
+        </div>
+      </section>
+
+      {/* Chapter 2: The Ritual */}
+      <section className="min-h-screen flex items-center py-32 px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="fade-in-section mb-16">
+            <div className={`${textMuted} text-sm mb-8 tracking-[0.3em] uppercase`}>Глава вторая</div>
+            <h2 className="text-5xl md:text-7xl font-light mb-12 leading-tight">
+              Ритуал,<br/>переданный<br/>руками
+            </h2>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-16 items-start">
+            <div className="space-y-8 fade-in-section">
+              <div className={`text-xl ${textMuted} leading-relaxed font-light`}>
+                <p className="mb-6">
+                  Настоящее хинкали лепят только руками. Не потому что так быстрее или удобнее. 
+                  А потому что каждое движение пальцев — это молитва, благодарность Богу за хлеб насущный.
+                </p>
+                <p className={`${accent} italic font-normal mb-6`}>
+                  "ხელით გაკეთებული — გულით გაკეთებული"<br/>
+                  <span className="text-base opacity-80">(Сделанное руками — сделанное с сердцем)</span>
+                </p>
+                <p className="mb-6">
+                  Бабушки учили внучек не считая складки. Они учили чувствовать тесто. Понимать, 
+                  когда оно готово принять начинку. Слышать, как мясо "разговаривает" со специями.
+                </p>
+                <p className={`${accent} italic`}>
+                  18 складок — это не правило. Это результат того, что руки знают путь.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-6 fade-in-section">
+              {[
+                { title: 'Тесто', desc: 'Мука, вода, соль. Только три ингредиента, но месить его нужно полчаса. Пока оно не станет шелковым.', icon: '🌾' },
+                { title: 'Мясо', desc: 'Говядина рубится крупно, ножом. Каждый кусочек должен сохранить свою текстуру, свою историю.', icon: '🥩' },
+                { title: 'Специи', desc: 'Чабер, кориандр, острый перец. Те же травы, что росли в горах тысячу лет назад.', icon: '🌿' },
+                { title: 'Бульон', desc: 'Внутри хинкали — маленькое озеро. Этот бульон впитывает душу мяса, аромат специй.', icon: '💧' }
+              ].map((item, idx) => (
+                <div key={idx} className={`p-6 rounded-2xl backdrop-blur-sm ${darkMode ? 'bg-stone-900/30' : 'bg-white/30'} border ${darkMode ? 'border-stone-800' : 'border-stone-300'}`}>
+                  <div className="flex items-start gap-4">
+                    <span className="text-4xl">{item.icon}</span>
+                    <div>
+                      <h3 className={`text-lg font-normal mb-2 ${accent}`}>{item.title}</h3>
+                      <p className={`${textMuted} text-sm leading-relaxed`}>{item.desc}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Chapter 3: The Beef */}
+      <section className={`min-h-screen flex items-center py-32 px-6 ${darkMode ? 'bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950' : 'bg-gradient-to-b from-stone-100 via-stone-50 to-stone-100'}`}>
+        <div className="max-w-4xl mx-auto">
+          <div className="fade-in-section mb-16">
+            <div className={`${textMuted} text-sm mb-8 tracking-[0.3em] uppercase`}>Глава третья</div>
+            <h2 className="text-5xl md:text-7xl font-light mb-12 leading-tight">
+              Почему только<br/>
+              <span className={accent}>говядина?</span>
+            </h2>
+          </div>
+
+          <div className="space-y-12 fade-in-section">
+            <div className={`text-xl md:text-2xl ${textMuted} leading-relaxed space-y-8 font-light`}>
+              <p>
+                В горах Грузии корова — это не просто животное. Это дар Божий, член семьи. 
+                Она дает молоко детям, пашет поля, греет своим теплом в холодные ночи.
+              </p>
+              <p>
+                Когда приходило время забоя, это всегда был священный момент. Молитва и благодарность 
+                Господу за жизнь, которую корова прожила рядом с семьей. За силу, которую она теперь 
+                передаст через свое мясо.
+              </p>
+              <p className={`${accent} italic font-normal mb-6`}>
+                "პური და ხორცი — ღვთის საჩუქარია"<br/>
+                <span className="text-base opacity-80">(Хлеб и мясо — дар Божий)</span>
+              </p>
+              <p className={accent}>
+                Поэтому хинкали с говядиной — это не выбор повара. Это выбор культуры, которая помнит, 
+                что еда связывает нас с землей, животными, предками.
+              </p>
+              <p>
+                Свинина, баранина, курица — у каждого мяса своя роль в грузинской кухне. 
+                Но для хинкали существует только говядина. Потому что только она несет в себе эту 
+                особую память гор.
+              </p>
+            </div>
+
+            <div className={`mt-16 p-12 rounded-3xl backdrop-blur-sm ${darkMode ? 'bg-stone-800/30' : 'bg-white/40'} border ${darkMode ? 'border-stone-700' : 'border-stone-300'}`}>
+              <div className="text-center">
+                <div className="text-7xl mb-8">☦️</div>
+                <p className={`text-2xl ${accent} italic mb-3 font-normal`}>
+                  "ძროხამ გვაჩუქა სიცოცხლე — ჩვენ მას პატივს ვცემთ"
+                </p>
+                <p className={`text-xl ${textMuted} mb-4`}>
+                  "Корова дала нам жизнь — мы воздаем ей честь"
+                </p>
+                <p className={`${textMuted} text-sm`}>— Старая пшавская поговорка</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Interlude - Wind */}
+      <section className="min-h-[60vh] flex items-center justify-center relative overflow-hidden">
+        <Wind size={120} className={`${accent} opacity-10 absolute animate-pulse`} />
+        <div className="relative z-10 text-center px-6 fade-in-section">
+          <p className={`text-2xl md:text-4xl font-light italic ${textMuted} leading-relaxed max-w-3xl mx-auto`}>
+            Традиция — это не старое, которое умирает.<br/>
+            Это вечное, которое продолжает жить<br/>
+            в каждом новом моменте.
+          </p>
+        </div>
+      </section>
+
+      {/* Chapter 4: Today */}
+      <section className="min-h-screen flex items-center py-32 px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="fade-in-section mb-16">
+            <div className={`${textMuted} text-sm mb-8 tracking-[0.3em] uppercase`}>Глава четвертая</div>
+            <h2 className="text-5xl md:text-7xl font-light mb-12 leading-tight">
+              Сегодня
+            </h2>
+          </div>
+
+          <div className="space-y-12 fade-in-section">
+            <div className={`text-xl md:text-2xl ${textMuted} leading-relaxed space-y-8 font-light`}>
+              <p>
+                Мир изменился. Города выросли, технологии ускорили жизнь. Но где-то в горах Грузии 
+                бабушки все еще лепят хинкали так же, как их учили матери, перекрестившись перед работой.
+              </p>
+              <p className={`${accent} italic font-normal mb-6`}>
+                "ტრადიცია — ეს ლოცვაა, რომელიც არასდროს წყდება"<br/>
+                <span className="text-base opacity-80">(Традиция — это молитва, которая никогда не прерывается)</span>
+              </p>
+              <p>
+                И есть люди, которые помнят, что традиция — это не музейный экспонат. 
+                Это живое, дышащее знание, которое можно передать только через действие.
+              </p>
+              <p className={accent}>
+                Старый Гиви — это не имя. Это метафора. Символ всех тех мастеров, 
+                кто отказывается упрощать, ускорять, "улучшать" то, что совершенно само по себе.
+              </p>
+              <p>
+                Каждое хинкали, которое лепится здесь, лепится по той же традиции. 
+                Те же движения рук. Та же говядина. Те же специи. Тот же ритуал.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Final - The Table */}
+      <section className={`min-h-screen flex items-center justify-center ${darkMode ? 'bg-stone-900' : 'bg-stone-200'} px-6`}>
+        <div className="max-w-3xl mx-auto text-center fade-in-section">
+          <div className="mb-12">
+            <div className="text-8xl mb-8">🫱🏻‍🫲🏻</div>
+            <h2 className="text-4xl md:text-6xl font-light mb-8">
+              Приходите<br/>
+              к нашему столу
+            </h2>
+          </div>
+          
+          <p className={`text-xl ${textMuted} leading-relaxed mb-12 font-light`}>
+            <span className={`${accent} italic font-normal block mb-4`}>
+              "ერთად ჭამა — ღვთის წინაშე ერთად ყოფნაა"<br/>
+              <span className="text-base opacity-80">(Есть вместе — значит быть вместе перед Богом)</span>
+            </span>
+            Традиция жива, пока её делят. Хинкали едят руками, в кругу близких, 
+            медленно, с благодарностью за то, что на столе.
+          </p>
+
+          <div className={`inline-block p-8 rounded-2xl backdrop-blur-sm ${darkMode ? 'bg-stone-800/50' : 'bg-white/50'} border ${darkMode ? 'border-stone-700' : 'border-stone-300'}`}>
+            <div className="space-y-4 text-left">
+              <div className="flex items-center gap-4">
+                <span className={textMuted}>Связь:</span>
+                <span>+7 (999) 123-45-67</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className={textMuted}>Почта:</span>
+                <span>hello@starygivi.ru</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className={textMuted}>Время:</span>
+                <span>Когда душа просит</span>
+              </div>
+            </div>
+          </div>
+
+          <p className={`mt-12 text-sm ${textMuted} italic`}>
+            Традиция не продается. Она передается.
+          </p>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className={`py-16 px-6 border-t ${darkMode ? 'border-stone-800' : 'border-stone-300'}`}>
+        <div className="max-w-6xl mx-auto text-center">
+          <p className={`${textMuted} text-sm`}>
+            © 2025 Старый Гиви — Хранители традиции
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
